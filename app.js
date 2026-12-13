@@ -18,10 +18,6 @@ function renderStatus(){const n=filtered().length;document.getElementById('map-s
 // ===== ЛАПКИ =====
 function pawSvg(color){return `<svg viewBox="0 0 48 48" width="42" height="42" aria-hidden="true"><g fill="${color}" stroke="#fff" stroke-width="1.8"><ellipse cx="12" cy="13" rx="5.3" ry="7" transform="rotate(-25 12 13)"/><ellipse cx="23" cy="9" rx="5.3" ry="7" transform="rotate(-7 23 9)"/><ellipse cx="34" cy="13" rx="5.3" ry="7" transform="rotate(25 34 13)"/><ellipse cx="39" cy="24" rx="4.7" ry="6.3" transform="rotate(48 39 24)"/><path d="M24 20 C17 20 10 28 12 35 C14 42 20 39 24 37 C28 39 34 42 36 35 C38 28 31 20 24 20Z"/></g></svg>`}
 function pawIcon(type){const color=type==='municipal'?'#6D8FE8':'#F29A52';return L.divIcon({className:'',html:`<div class="paw-marker">${pawSvg(color)}</div>`,iconSize:[44,44],iconAnchor:[22,22]})}
-// Центрируем лапку на Яндексе (в Leaflet это делает iconAnchor)
-const pawStyle=document.createElement('style');
-pawStyle.textContent='.paw-wrap{transform:translate(-50%,-50%);width:44px;height:44px}';
-document.head.appendChild(pawStyle);
 
 // ===== ЯНДЕКС.КАРТЫ =====
 const YANDEX_KEY=(window.YANDEX_MAPS_API_KEY&&window.YANDEX_MAPS_API_KEY!=='YOUR_YANDEX_MAPS_API_KEY')?window.YANDEX_MAPS_API_KEY:'';
@@ -34,7 +30,6 @@ function loadYandexApi(key){
     s.onload=()=>resolve();
     s.onerror=()=>reject(new Error('script failed'));
     document.head.appendChild(s);
-    // если ключ битый — Яндекс загрузится, но карта упадёт; таймаут на всякий
     setTimeout(()=>{if(!ymap)reject(new Error('timeout'))},9000);
   });
 }
@@ -48,6 +43,12 @@ function initYandex(){
         el.innerHTML='';
         ymap=new ymaps.Map(el,{center:[55.72,37.55],zoom:8,controls:['zoomControl']});
         ymap.behaviors.disable('scrollZoom');
+        // ВАЖНО: заставляем Яндекс пересчитать размеры контейнера
+        ymap.container.fitToViewport();
+        // Повторяем через кадр, на случай если grid ещё не отрисовался
+        requestAnimationFrame(()=>ymap.container.fitToViewport());
+        setTimeout(()=>{ymap.container.fitToViewport();ymap.invalidateSize()},400);
+
         shelters.forEach(s=>{
           const color=s.type==='municipal'?'#6D8FE8':'#F29A52';
           const layout=ymaps.templateLayoutFactory.createClass(`<div class="paw-wrap"><div class="paw-marker">${pawSvg(color)}</div></div>`);
@@ -57,7 +58,6 @@ function initYandex(){
             balloonMaxWidth:290,
             zIndex:10
           });
-          // наведение — подсказка с именем (hintContent), клик — балун с карточкой
           ymap.geoObjects.add(placemark);
           markers[s.id]=placemark;
         });
@@ -68,7 +68,7 @@ function initYandex(){
   });
 }
 
-// ===== LEAFLET (резерв, если ключа нет или он не сработал) =====
+// ===== LEAFLET (резерв) =====
 function initLeaflet(){
   if(typeof L==='undefined')return;
   mapMode='leaflet';
@@ -126,7 +126,7 @@ if(YANDEX_KEY){
   initLeaflet();
 }
 
-// Calendar: selected dates are demo announcements and can be edited in this object.
+// Calendar
 const trips={'2026-11-30':{title:'Наш ближайший выезд 🐾',text:'Собираемся вместе, чтобы провести время с хвостиками, помочь с прогулками и заботой о приюте.',time:'Уточняется',place:'Приют объявим в наших соцсетях',bring:'Удобную одежду, закрытую обувь и хорошее настроение'},'2026-12-15':{title:'Декабрьская встреча с хвостиками ✨',text:'Продолжаем нашу добрую традицию: знакомимся с животными, гуляем и помогаем приюту с повседневными делами.',time:'Уточняется',place:'Подробности скоро в соцсетях',bring:'Удобную одежду, закрытую обувь и хорошее настроение'}};
 let calYear=2026,calMonth=10,selectedDate='2026-11-30';
 const monthNames=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -160,7 +160,7 @@ document.getElementById('prev-month').addEventListener('click',()=>{calMonth--;i
 document.getElementById('next-month').addEventListener('click',()=>{calMonth++;if(calMonth>11){calMonth=0;calYear++}renderCalendar()});
 renderCalendar();renderTrip(selectedDate);
 
-// Pet character interactions.
+// Pet character interactions
 const pets={rex:{title:'Привет, я Рекс!',text:'Я очень люблю гулять, а после прогулки всегда рад вкусному корму. Составишь мне компанию?'},mila:{title:'Привет, я Мила!',text:'Мне нравится спокойное общение и ласковые слова. Давай познакомимся без спешки?'},dach:{title:'Гав-гав, я Бублик!',text:'Я такса с большим сердцем и короткими лапками. Обожаю исследовать всё вокруг!'},black:{title:'Здравствуй, я Граф!',text:'Я серьёзный на вид, но очень ценю доброту и уважение к личному пространству.'},cat:{title:'Мяу, я Плюша!',text:'Я любопытная кошечка. Люблю наблюдать за всем с уютного места и знакомиться в своём темпе.'},kit:{title:'Привет, я Пончик!',text:'Я маленький исследователь! Мне нравятся игрушки, забота и вкусные кошачьи угощения.'}};
 document.querySelectorAll('[data-pet]').forEach(b=>{
   const p=pets[b.dataset.pet];
@@ -184,7 +184,7 @@ document.querySelectorAll('[data-pet]').forEach(b=>{
   });
 });
 
-// About section photo carousel — all images already present in the repository.
+// About section photo carousel
 const aboutPhotos=[
 {src:'пупся1.jpg',alt:'Коллаж с нашими хвостатыми друзьями'},
 {src:'коти1.jpg',alt:'Мася — хвостатая подруга команды'},
@@ -211,7 +211,7 @@ document.querySelector('.gallery-prev').addEventListener('click',()=>showAboutPh
 document.querySelector('.gallery-next').addEventListener('click',()=>showAboutPhoto(aboutPhotoIndex+1));
 showAboutPhoto(0);
 
-// Educational article modals.
+// Educational article modals
 const articles={ster:['Стерилизация: почему это важно?','<p>В приютах живут животные, которым особенно нужна забота. Стерилизация — один из способов ответственного отношения к домашним питомцам и профилактики появления нежелательного потомства.</p><h3>Что важно знать?</h3><p>Решение о процедуре, подходящем возрасте и подготовке принимает ветеринарный врач с учётом здоровья и особенностей конкретного животного. Не стоит давать питомцу лекарства или пытаться подготовить его самостоятельно.</p><p>Стерилизация не заменяет заботу: животному по-прежнему нужны безопасная среда, питание, движение и регулярные осмотры.</p>'],first:['Первый поход в приют: что взять с собой?','<p>Первый визит может немного волновать — это нормально! Главное правило: следуй инструкциям сотрудников и не торопи знакомство с животными.</p><h3>Небольшой чек-лист</h3><p>Надень удобную одежду, которую не жалко испачкать, и закрытую обувь. Возьми воду, заряженный телефон и хорошее настроение. Перчатки или другие вещи бери только по согласованию с приютом.</p><p>Не корми животных принесёнными лакомствами без разрешения: у каждого может быть свой рацион.</p>'],body:['Как понять, что животному комфортно?','<p>Животные общаются не только звуками. Положение тела, ушей и хвоста, взгляд и желание приблизиться или отойти могут многое рассказать.</p><h3>Главное — уважать границы</h3><p>Не нависай над животным, не хватай его и не заставляй общаться. Дай возможность самому подойти и всегда спрашивай сотрудника приюта, как правильно познакомиться.</p><p>Если животное отходит или выглядит напряжённым, лучше дать ему пространство. Спокойствие и терпение — тоже забота.</p>'],help:['Помощь приюту: не только прогулки','<p>Не каждый волонтёр может часто приезжать в приют — и это совершенно нормально. Помощь бывает очень разной!</p><h3>Как ещё можно поддержать?</h3><p>Приютам могут быть нужны транспорт, фото и видео для пристройства, помощь с уборкой и ремонтом, информационная поддержка, регулярные пожертвования или конкретные вещи из списка нужд.</p><p>Перед покупкой обязательно уточни актуальные потребности: так помощь точно окажется полезной.</p>']};
 const modal=document.getElementById('article-modal');
 document.querySelectorAll('[data-article]').forEach(b=>b.addEventListener('click',()=>{
@@ -224,7 +224,7 @@ document.querySelector('.modal-close').addEventListener('click',()=>{modal.class
 modal.addEventListener('click',e=>{if(e.target===modal){modal.classList.remove('open');modal.setAttribute('aria-hidden','true')}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){modal.classList.remove('open');modal.setAttribute('aria-hidden','true')}});
 
-// Gentle paw cursor trail.
+// Paw cursor trail
 let lastPaw=0;const cursor=document.getElementById('paw-cursor');
 document.addEventListener('mousemove',e=>{
   cursor.style.left=e.clientX+'px';cursor.style.top=e.clientY+'px';cursor.style.opacity='.28';
