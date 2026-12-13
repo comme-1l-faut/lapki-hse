@@ -1,3 +1,3 @@
 // Чтобы включить подложку Яндекс.Карт, создай ключ JavaScript API в кабинете разработчика Яндекса
 // и вставь его ниже. Без ключа карта автоматически работает на OpenStreetMap.
-window.YANDEX_MAPS_API_KEY = 'YOUR_YANDEX_MAPS_API_KEY';
+window.YANDEX_MAPS_API_KEY = '88556116-ae33-4b0f-b8ed-e632046ad6c8';
